@@ -1,24 +1,19 @@
 @baseUrl = http://localhost:5183
-@apiKey = SET_THE_SHARED_EXTERNAL_API_TOKEN
 
 ### List students
 GET {{baseUrl}}/api/students/directory?view=identity&page=1&pageSize=20&search=
-Authorization: Bearer {{apiKey}}
 Accept: application/json
 
 ### Personal profile, including parent and emergency contacts
 GET {{baseUrl}}/api/students/directory?view=personal&page=1&pageSize=20&search=0308&hasParentPhone=true&hasAcademicResults=true&studyStatusId=1&yearStudy=2025-2026,2024-2025
-Authorization: Bearer {{apiKey}}
 Accept: application/json
 
 ### Academic profile, filtered to students with open debt and sorted by debt
 GET {{baseUrl}}/api/students/directory?view=academic&page=1&pageSize=20&debtFilter=owing&sortBy=debt
-Authorization: Bearer {{apiKey}}
 Accept: application/json
 
 ### Verify parent phone against the student's parent contact data
 POST {{baseUrl}}/api/students/verify-parent-phone
-Authorization: Bearer {{apiKey}}
 Content-Type: application/json
 
 {
@@ -26,6 +21,6 @@ Content-Type: application/json
   "phone": "0900000000"
 }
 
-### Unauthenticated requests are rejected
+### Identity directory can be read from the internal network without a token
 GET {{baseUrl}}/api/students/directory?page=1&pageSize=20
 Accept: application/json

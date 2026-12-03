@@ -14,17 +14,17 @@ Swagger UI: `http://localhost:5183/swagger`
 - `yearStudy` và `termId` là tham số tùy chọn. Khi không lọc, bỏ hẳn query string thay vì truyền giá trị rỗng.
 - Các API thời khóa biểu và lịch thi mặc định lấy học kỳ hiện tại theo `psc_Terms.BeginDate` và `EndDate`.
 - Khi không có dữ liệu, API trả `200 OK` với danh sách rỗng `[]`, đối tượng tổng hợp rỗng hoặc `null` tùy endpoint.
-- API chạy nội bộ trên server. Riêng endpoint danh bạ sinh viên yêu cầu header
-  `Authorization: Bearer <EXTERNAL_API_TOKEN>`; cấu hình cùng một secret cho UIS
-  và Hub API. Các endpoint hiện có giữ nguyên quy ước xác thực.
+- API danh bạ sinh viên chạy trong mạng nội bộ và không yêu cầu Bearer token.
+  Không expose các endpoint danh bạ ra Internet; giới hạn truy cập bằng firewall
+  hoặc cấu hình mạng nội bộ của server.
 
 ## Danh sách endpoint
 
 | Nhóm | Method | Endpoint | Mô tả |
 |------|--------|----------|-------|
 | Hệ thống | GET | `/api/health` | Kiểm tra API có đang hoạt động |
-| Sinh viên | GET | `/api/students/directory` | Danh bạ theo nhóm hồ sơ, tìm kiếm và phân trang; yêu cầu API key |
-| Sinh viên | POST | `/api/students/verify-parent-phone` | Kiểm tra số điện thoại có khớp thông tin cha/mẹ của sinh viên; yêu cầu API key |
+| Sinh viên | GET | `/api/students/directory` | Danh bạ theo nhóm hồ sơ, tìm kiếm và phân trang; chỉ dùng trong mạng nội bộ |
+| Sinh viên | POST | `/api/students/verify-parent-phone` | Kiểm tra số điện thoại có khớp thông tin cha/mẹ của sinh viên; chỉ dùng trong mạng nội bộ |
 | Điểm trung bình | GET | `/api/averages/year/{studentCode}` | Điểm trung bình theo năm học |
 | Điểm trung bình | GET | `/api/averages/terms/{studentCode}` | Điểm trung bình tích lũy theo học kỳ |
 | Điểm trung bình | GET | `/api/averages/overall/{studentCode}` | Điểm trung bình tích lũy hiện tại |
@@ -52,16 +52,16 @@ Các endpoint có hỗ trợ lọc nhận query string:
 
 ### Danh bạ sinh viên
 
-Hub API gọi danh bạ UIS bằng API key dùng chung được cấu hình qua biến
-`EXTERNAL_API_TOKEN` (ở UIS: user secrets hoặc biến môi trường; ở Hub API:
-`.env`). Mặc định `view=identity` chỉ trả mã sinh viên và họ tên để tương thích
-với các client cũ. `view=personal` trả dữ liệu cá nhân, liên hệ cha mẹ và người
-liên hệ khẩn cấp; `view=academic` trả công nợ, GPA và trạng thái học vụ. Cả ba
-chế độ hỗ trợ tìm kiếm theo mã/tên và phân trang tối đa 100 sinh viên mỗi lần gọi.
+Hub API gọi danh bạ UIS qua `EXTERNAL_API_URL`; không cần cấu hình
+`EXTERNAL_API_TOKEN` cho các endpoint danh bạ. Mặc định `view=identity` chỉ trả
+mã sinh viên và họ tên để tương thích với các client cũ. `view=personal` trả dữ
+liệu cá nhân, liên hệ cha mẹ và người liên hệ khẩn cấp; `view=academic` trả công
+nợ, GPA và trạng thái học vụ. Cả ba chế độ hỗ trợ tìm kiếm theo mã/tên và phân
+trang tối đa 100 sinh viên mỗi lần gọi. Vì các endpoint có thể trả PII, chỉ cho
+phép truy cập qua mạng nội bộ.
 
 ```http
 GET http://localhost:5183/api/students/directory?view=personal&page=1&pageSize=20&search=0308&hasParentPhone=true
-Authorization: Bearer {{apiKey}}
 ```
 
 `view=personal` gồm ngày sinh và giới tính từ `psc_Students`, điện thoại/email
@@ -84,7 +84,6 @@ cách/ký tự phân cách và đầu số Việt Nam tương đương, rồi ch
 
 ```http
 POST http://localhost:5183/api/students/verify-parent-phone
-Authorization: Bearer {{apiKey}}
 Content-Type: application/json
 
 {
