@@ -24,6 +24,7 @@ Swagger UI: `http://localhost:5183/swagger`
 |------|--------|----------|-------|
 | Hệ thống | GET | `/api/health` | Kiểm tra API có đang hoạt động |
 | Sinh viên | GET | `/api/students/directory` | Danh bạ theo nhóm hồ sơ, tìm kiếm và phân trang; yêu cầu API key |
+| Sinh viên | POST | `/api/students/verify-parent-phone` | Kiểm tra số điện thoại có khớp thông tin cha/mẹ của sinh viên; yêu cầu API key |
 | Điểm trung bình | GET | `/api/averages/year/{studentCode}` | Điểm trung bình theo năm học |
 | Điểm trung bình | GET | `/api/averages/terms/{studentCode}` | Điểm trung bình tích lũy theo học kỳ |
 | Điểm trung bình | GET | `/api/averages/overall/{studentCode}` | Điểm trung bình tích lũy hiện tại |
@@ -72,6 +73,25 @@ Tham số `studyStatusId` lọc theo trạng thái UIS; `yearStudy` lọc theo m
 nhiều năm học ghi nhận (các năm phân cách bằng dấu phẩy). `hasAcademicResults=true`
 chỉ lấy sinh viên có điểm trung bình tích lũy hệ 10 hoặc hệ 4 từ UIS. Kết quả
 kèm trạng thái và kỳ ghi nhận để người xem có ngữ cảnh.
+
+### Xác minh số điện thoại phụ huynh
+
+Hub API gửi mã sinh viên và số điện thoại hồ sơ phụ huynh đến UIS. UIS đối chiếu
+số này với số di động cha hoặc mẹ đã lưu cho đúng mã sinh viên, chuẩn hóa dấu
+cách/ký tự phân cách và đầu số Việt Nam tương đương, rồi chỉ trả `true` hoặc
+`false` (không trả lại số điện thoại). Hub tự động duyệt liên kết khi kết quả là
+`true`; nếu không khớp, liên kết tiếp tục chờ quản trị viên duyệt.
+
+```http
+POST http://localhost:5183/api/students/verify-parent-phone
+Authorization: Bearer {{apiKey}}
+Content-Type: application/json
+
+{
+  "studentCode": "030129130084",
+  "phone": "0900000000"
+}
+```
 
 `view=academic` hỗ trợ `debtFilter=all|owing|clear`, `studyStatusId`,
 `hasAcademicResults`, `yearStudy` và `sortBy=studentCode|debt|academic`. Công nợ chỉ tính các khoản UIS còn dư được

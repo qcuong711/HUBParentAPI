@@ -4,6 +4,10 @@ namespace Api.Application;
 
 public interface IStudentQueryService
 {
+    Task<bool> IsParentPhoneMatchAsync(
+        string studentCode,
+        string phone,
+        CancellationToken cancellationToken);
     Task<StudentDirectoryPageDto> GetDirectoryAsync(
         string? search,
         int page,

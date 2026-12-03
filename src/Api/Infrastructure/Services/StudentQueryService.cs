@@ -130,6 +130,58 @@ public class StudentQueryService : IStudentQueryService
         _db = db;
     }
 
+    public async Task<bool> IsParentPhoneMatchAsync(
+        string studentCode,
+        string phone,
+        CancellationToken cancellationToken)
+    {
+        var normalizedPhone = NormalizePhone(phone);
+        if (normalizedPhone.Length < 9) return false;
+
+        const string sql = """
+            SELECT info.DiDongCha AS FatherMobilePhone,
+                   info.DiDongMe AS MotherMobilePhone
+            FROM dbo.psc_Students student WITH (NOLOCK)
+            LEFT JOIN dbo.psc_StudentInfo info WITH (NOLOCK)
+                ON info.StudentID = student.StudentID
+            WHERE student.StudentID = @StudentID;
+            """;
+
+        var connection = _db.Database.GetDbConnection();
+        var shouldClose = connection.State != ConnectionState.Open;
+        if (shouldClose)
+        {
+            await connection.OpenAsync(cancellationToken);
+        }
+
+        try
+        {
+            await using var command = connection.CreateCommand();
+            command.CommandText = sql;
+            command.CommandType = CommandType.Text;
+            command.CommandTimeout = 30;
+            AddDirectoryParameter(
+                command,
+                "@StudentID",
+                studentCode.Trim(),
+                DbType.String,
+                20);
+
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+            if (!await reader.ReadAsync(cancellationToken)) return false;
+
+            return normalizedPhone == NormalizePhone(ReadString(reader, "FatherMobilePhone"))
+                || normalizedPhone == NormalizePhone(ReadString(reader, "MotherMobilePhone"));
+        }
+        finally
+        {
+            if (shouldClose && connection.State == ConnectionState.Open)
+            {
+                await connection.CloseAsync();
+            }
+        }
+    }
+
     public async Task<StudentDirectoryPageDto> GetDirectoryAsync(
         string? search,
         int page,
@@ -977,6 +1029,33 @@ public class StudentQueryService : IStudentQueryService
             .Replace("[", "[[]", StringComparison.Ordinal)
             .Replace("%", "[%]", StringComparison.Ordinal)
             .Replace("_", "[_]", StringComparison.Ordinal);
+    }
+
+    private static string NormalizePhone(string? value)
+    {
+        var digits = new string(
+            (value ?? string.Empty)
+                .Where(character => character >= '0' && character <= '9')
+                .ToArray());
+
+        if (digits.Length == 14 && digits.StartsWith("00840", StringComparison.Ordinal))
+        {
+            return $"0{digits[5..]}";
+        }
+        if (digits.Length == 13 && digits.StartsWith("0084", StringComparison.Ordinal))
+        {
+            return $"0{digits[4..]}";
+        }
+        if (digits.Length == 12 && digits.StartsWith("840", StringComparison.Ordinal))
+        {
+            return $"0{digits[3..]}";
+        }
+        if (digits.Length == 11 && digits.StartsWith("84", StringComparison.Ordinal))
+        {
+            return $"0{digits[2..]}";
+        }
+
+        return digits;
     }
 
     private static string BuildYearStudyPredicate(

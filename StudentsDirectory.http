@@ -16,6 +16,16 @@ GET {{baseUrl}}/api/students/directory?view=academic&page=1&pageSize=20&debtFilt
 Authorization: Bearer {{apiKey}}
 Accept: application/json
 
+### Verify parent phone against the student's parent contact data
+POST {{baseUrl}}/api/students/verify-parent-phone
+Authorization: Bearer {{apiKey}}
+Content-Type: application/json
+
+{
+  "studentCode": "030129130084",
+  "phone": "0900000000"
+}
+
 ### Unauthenticated requests are rejected
 GET {{baseUrl}}/api/students/directory?page=1&pageSize=20
 Accept: application/json
