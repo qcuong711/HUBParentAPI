@@ -104,6 +104,31 @@ Mọi chế độ trả `items`, `studyStatusOptions`, `page`, `pageSize`, `tota
 `totalPages`; `studyStatusOptions` và `yearStudyOptions` được trả cho `personal`
 và `academic`, còn `identity` không cần các danh mục này.
 
+### Academic-warning source term
+
+Each regulation-result item from `/api/students/study-status/{studentCode}` adds:
+
+- `warningForYearStudy`: academic year whose results caused the warning.
+- `warningForTermID`: term whose results caused the warning.
+- `evaluatedAt`: time when the academic affairs office evaluated or updated the warning result.
+
+Portal must display the warning term from `warningForYearStudy` and
+`warningForTermID`; it must not infer the term from `evaluatedAt` or `updateDate`.
+These three fields are `null` for an item that only describes the current study
+status and is not an academic-warning result.
+
+Example:
+
+```json
+{
+  "yearStudy": "2024-2025",
+  "termID": "HK01",
+  "warningForYearStudy": "2024-2025",
+  "warningForTermID": "HK01",
+  "evaluatedAt": "2025-03-18T08:04:00"
+}
+```
+
 ## Ví dụ 1: Kiểm tra API
 
 ```http
@@ -286,6 +311,43 @@ GET http://localhost:5183/api/finance/deadlines/030126100558?yearStudy=2016-2017
 - `extensionEndDate`: hạn gia hạn riêng của sinh viên, nếu có.
 - `effectiveDeadline`: hạn cuối thực tế sau khi áp dụng gia hạn.
 - `isOverdue`: đã quá hạn tại thời điểm gọi API hay chưa.
+
+## Ví dụ 12: Chuẩn đầu ra của sinh viên
+
+```http
+GET http://localhost:5183/api/students/graduation-standards/030139230019
+```
+
+Response rút gọn:
+
+```json
+{
+  "studentID": "030139230019",
+  "studyProgramID": "K39DH5234020105",
+  "criteriaConfigured": true,
+  "standards": [
+    {
+      "code": "NN",
+      "name": "Ngoại ngữ",
+      "required": true,
+      "achieved": false,
+      "status": "notAchieved",
+      "evidenceSources": []
+    }
+  ]
+}
+```
+
+Các giá trị `status`:
+
+- `achieved`: chuẩn bắt buộc và đã có dữ liệu chứng minh đạt.
+- `notAchieved`: chuẩn bắt buộc nhưng chưa có dữ liệu chứng minh đạt.
+- `notRequired`: chương trình không yêu cầu chuẩn này.
+- `notConfigured`: chương trình chưa được cấu hình tiêu chí; trường `required` trả `null`.
+
+Danh sách chuẩn gồm Ngoại ngữ, Tin học, Tiếng Anh tăng cường, Kỹ năng mềm, Nghiên cứu khoa học, Giáo dục thể chất, Giáo dục quốc phòng và Sinh hoạt đầu khóa.
+
+API hợp nhất dữ liệu theo `StudentID` từ bảng chứng chỉ, kết quả xét chứng chỉ và kết quả xét tốt nghiệp. `evidenceSources` cho biết nguồn nào đã xác nhận trạng thái đạt.
 
 ## Điều kiện kết nối dữ liệu tài chính
 
