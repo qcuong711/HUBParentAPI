@@ -1,0 +1,21 @@
+@baseUrl = http://localhost:5183
+@apiKey = SET_THE_SHARED_EXTERNAL_API_TOKEN
+
+### List students
+GET {{baseUrl}}/api/students/directory?view=identity&page=1&pageSize=20&search=
+Authorization: Bearer {{apiKey}}
+Accept: application/json
+
+### Personal profile, including parent and emergency contacts
+GET {{baseUrl}}/api/students/directory?view=personal&page=1&pageSize=20&search=0308&hasParentPhone=true&hasAcademicResults=true&studyStatusId=1&yearStudy=2025-2026,2024-2025
+Authorization: Bearer {{apiKey}}
+Accept: application/json
+
+### Academic profile, filtered to students with open debt and sorted by debt
+GET {{baseUrl}}/api/students/directory?view=academic&page=1&pageSize=20&debtFilter=owing&sortBy=debt
+Authorization: Bearer {{apiKey}}
+Accept: application/json
+
+### Unauthenticated requests are rejected
+GET {{baseUrl}}/api/students/directory?page=1&pageSize=20
+Accept: application/json

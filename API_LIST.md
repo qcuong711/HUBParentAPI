@@ -14,13 +14,16 @@ Swagger UI: `http://localhost:5183/swagger`
 - `yearStudy` và `termId` là tham số tùy chọn. Khi không lọc, bỏ hẳn query string thay vì truyền giá trị rỗng.
 - Các API thời khóa biểu và lịch thi mặc định lấy học kỳ hiện tại theo `psc_Terms.BeginDate` và `EndDate`.
 - Khi không có dữ liệu, API trả `200 OK` với danh sách rỗng `[]`, đối tượng tổng hợp rỗng hoặc `null` tùy endpoint.
-- API chạy nội bộ trên server và không yêu cầu xác thực hay header `Authorization`.
+- API chạy nội bộ trên server. Riêng endpoint danh bạ sinh viên yêu cầu header
+  `Authorization: Bearer <EXTERNAL_API_TOKEN>`; cấu hình cùng một secret cho UIS
+  và Hub API. Các endpoint hiện có giữ nguyên quy ước xác thực.
 
 ## Danh sách endpoint
 
 | Nhóm | Method | Endpoint | Mô tả |
 |------|--------|----------|-------|
 | Hệ thống | GET | `/api/health` | Kiểm tra API có đang hoạt động |
+| Sinh viên | GET | `/api/students/directory` | Danh bạ theo nhóm hồ sơ, tìm kiếm và phân trang; yêu cầu API key |
 | Điểm trung bình | GET | `/api/averages/year/{studentCode}` | Điểm trung bình theo năm học |
 | Điểm trung bình | GET | `/api/averages/terms/{studentCode}` | Điểm trung bình tích lũy theo học kỳ |
 | Điểm trung bình | GET | `/api/averages/overall/{studentCode}` | Điểm trung bình tích lũy hiện tại |
@@ -45,6 +48,41 @@ Các endpoint có hỗ trợ lọc nhận query string:
 ```text
 ?yearStudy=2024-2025&termId=HK01
 ```
+
+### Danh bạ sinh viên
+
+Hub API gọi danh bạ UIS bằng API key dùng chung được cấu hình qua biến
+`EXTERNAL_API_TOKEN` (ở UIS: user secrets hoặc biến môi trường; ở Hub API:
+`.env`). Mặc định `view=identity` chỉ trả mã sinh viên và họ tên để tương thích
+với các client cũ. `view=personal` trả dữ liệu cá nhân, liên hệ cha mẹ và người
+liên hệ khẩn cấp; `view=academic` trả công nợ, GPA và trạng thái học vụ. Cả ba
+chế độ hỗ trợ tìm kiếm theo mã/tên và phân trang tối đa 100 sinh viên mỗi lần gọi.
+
+```http
+GET http://localhost:5183/api/students/directory?view=personal&page=1&pageSize=20&search=0308&hasParentPhone=true
+Authorization: Bearer {{apiKey}}
+```
+
+`view=personal` gồm ngày sinh và giới tính từ `psc_Students`, điện thoại/email
+sinh viên, địa chỉ, tên và số di động cha/mẹ từ `psc_StudentInfo`. Người liên hệ
+khẩn cấp được trả thành trường riêng, không suy diễn thành cha/mẹ. Giá trị ngày
+sinh được giữ nguyên theo UIS; trường trống có nghĩa là UIS chưa có dữ liệu.
+Tham số `hasParentPhone=true` chỉ lấy sinh viên có số di động cha hoặc mẹ.
+Tham số `studyStatusId` lọc theo trạng thái UIS; `yearStudy` lọc theo một hoặc
+nhiều năm học ghi nhận (các năm phân cách bằng dấu phẩy). `hasAcademicResults=true`
+chỉ lấy sinh viên có điểm trung bình tích lũy hệ 10 hoặc hệ 4 từ UIS. Kết quả
+kèm trạng thái và kỳ ghi nhận để người xem có ngữ cảnh.
+
+`view=academic` hỗ trợ `debtFilter=all|owing|clear`, `studyStatusId`,
+`hasAcademicResults`, `yearStudy` và `sortBy=studentCode|debt|academic`. Công nợ chỉ tính các khoản UIS còn dư được
+phân loại nội bộ (`LePhiNgoaiTruong=0`), tương ứng với logic danh sách nợ; không
+bao gồm lệ phí ngoài trường. GPA ưu tiên điểm tích lũy hệ 10/hệ 4 UIS trả về.
+Trạng thái và cờ cảnh báo luôn đi kèm năm học/học kỳ ghi nhận để tránh hiểu
+cảnh báo lịch sử là tình trạng hiện tại.
+
+Mọi chế độ trả `items`, `studyStatusOptions`, `page`, `pageSize`, `total` và
+`totalPages`; `studyStatusOptions` và `yearStudyOptions` được trả cho `personal`
+và `academic`, còn `identity` không cần các danh mục này.
 
 ## Ví dụ 1: Kiểm tra API
 

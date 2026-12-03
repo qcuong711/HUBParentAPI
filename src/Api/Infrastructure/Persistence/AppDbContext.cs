@@ -21,6 +21,7 @@ public class AppDbContext : DbContext
     public DbSet<StudyUnit> StudyUnits => Set<StudyUnit>();
     public DbSet<StudyProgram> StudyPrograms => Set<StudyProgram>();
     public DbSet<StudentStudyProgram> StudentStudyPrograms => Set<StudentStudyProgram>();
+    public DbSet<StudentDirectoryRecord> StudentDirectoryRecords => Set<StudentDirectoryRecord>();
     public DbSet<Ology> Ologies => Set<Ology>();
     public DbSet<StudentStudyStatus> StudentStudyStatuses => Set<StudentStudyStatus>();
     public DbSet<ClassStudent> ClassStudents => Set<ClassStudent>();
@@ -49,6 +50,8 @@ public class AppDbContext : DbContext
         {
             entity.ToTable("psc_StudentStudyUnits");
             entity.HasKey(e => new { e.StudentID, e.StudyUnitID });
+            entity.Property(e => e.StudentID).HasColumnType("varchar(20)");
+            entity.Property(e => e.StudyUnitID).HasColumnType("varchar(20)");
         });
 
         modelBuilder.Entity<StudentAverageScoresByYearStudyAll>(entity =>
@@ -96,24 +99,41 @@ public class AppDbContext : DbContext
         {
             entity.ToTable("psc_Curriculums");
             entity.HasKey(e => e.CurriculumID);
+            entity.Property(e => e.CurriculumID).HasColumnType("varchar(20)");
         });
 
         modelBuilder.Entity<StudyUnit>(entity =>
         {
             entity.ToTable("psc_StudyUnits");
             entity.HasKey(e => e.StudyUnitID);
+            entity.Property(e => e.StudyUnitID).HasColumnType("varchar(20)");
+            entity.Property(e => e.CurriculumID).HasColumnType("varchar(20)");
+            entity.Property(e => e.StudyTypeID).HasColumnType("varchar(20)");
+            entity.Property(e => e.YearStudy).HasColumnType("varchar(20)");
+            entity.Property(e => e.TermID).HasColumnType("varchar(20)");
         });
 
         modelBuilder.Entity<StudyProgram>(entity =>
         {
             entity.ToTable("psc1_StudyPrograms");
             entity.HasKey(e => e.StudyProgramID);
+            entity.Property(e => e.StudyProgramID).HasColumnType("varchar(20)");
         });
 
         modelBuilder.Entity<StudentStudyProgram>(entity =>
         {
             entity.ToTable("psc1_StudentStudyPrograms");
             entity.HasKey(e => new { e.StudentID, e.StudyProgramID });
+        });
+
+        modelBuilder.Entity<StudentDirectoryRecord>(entity =>
+        {
+            entity.ToTable("psc_Students");
+            entity.HasKey(e => e.StudentID);
+            entity.Property(e => e.StudentID).HasColumnType("varchar(20)");
+            entity.Property(e => e.LastName).HasColumnType("nvarchar(100)");
+            entity.Property(e => e.MiddleName).HasColumnType("nvarchar(100)");
+            entity.Property(e => e.FirstName).HasColumnType("nvarchar(100)");
         });
 
         modelBuilder.Entity<Ology>(entity =>
@@ -127,18 +147,26 @@ public class AppDbContext : DbContext
         {
             entity.ToTable("psc_StudentStudyStatus");
             entity.HasNoKey();
+            entity.Property(e => e.StudentID).HasColumnType("varchar(20)");
+            entity.Property(e => e.StudyProgramID).HasColumnType("varchar(20)");
+            entity.Property(e => e.YearStudy).HasColumnType("varchar(20)");
+            entity.Property(e => e.StudyStatusID).HasColumnType("varchar(20)");
+            entity.Property(e => e.TermID).HasColumnType("varchar(20)");
+            entity.Property(e => e.ClassStudentID).HasColumnType("varchar(20)");
         });
 
         modelBuilder.Entity<ClassStudent>(entity =>
         {
             entity.ToTable("psc_ClassStudents");
             entity.HasKey(e => e.ClassStudentID);
+            entity.Property(e => e.ClassStudentID).HasColumnType("varchar(20)");
         });
 
         modelBuilder.Entity<StudyType>(entity =>
         {
             entity.ToTable("psc_StudyTypes");
             entity.HasKey(e => e.StudyTypeID);
+            entity.Property(e => e.StudyTypeID).HasColumnType("varchar(20)");
         });
 
         modelBuilder.Entity<StudentStudyUnitAssignment>(entity =>
@@ -163,6 +191,12 @@ public class AppDbContext : DbContext
         {
             entity.ToTable("psc_StudentRegulationResult");
             entity.HasNoKey();
+            entity.Property(e => e.StudentID).HasColumnType("varchar(50)");
+            entity.Property(e => e.YearStudy).HasColumnType("varchar(20)");
+            entity.Property(e => e.TermID).HasColumnType("varchar(20)");
+            entity.Property(e => e.ClassStudentID).HasColumnType("varchar(20)");
+            entity.Property(e => e.StudyProgramID).HasColumnType("varchar(20)");
+            entity.Property(e => e.StudyStatusID).HasColumnType("varchar(20)");
         });
 
         modelBuilder.Entity<StudyStatus>(entity =>

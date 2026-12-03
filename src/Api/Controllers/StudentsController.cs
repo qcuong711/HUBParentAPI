@@ -1,3 +1,6 @@
+using System.ComponentModel.DataAnnotations;
+using System.Security.Cryptography;
+using System.Text;
 using Api.Application;
 using Api.Application.Dtos;
 using Microsoft.AspNetCore.Mvc;
@@ -9,10 +12,121 @@ namespace Api.Controllers;
 public class StudentsController : ControllerBase
 {
     private readonly IStudentQueryService _service;
+    private readonly IConfiguration _configuration;
 
-    public StudentsController(IStudentQueryService service)
+    public StudentsController(
+        IStudentQueryService service,
+        IConfiguration configuration)
     {
         _service = service;
+        _configuration = configuration;
+    }
+
+    /// <summary>
+    /// Gets a searchable, paged student directory for the Hub Super Admin.
+    /// </summary>
+    [HttpGet("directory")]
+    [ProducesResponseType(typeof(StudentDirectoryPageDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status503ServiceUnavailable)]
+    public async Task<ActionResult<StudentDirectoryPageDto>> GetDirectory(
+        [FromQuery, Range(1, 1_000_000)] int page = 1,
+        [FromQuery, Range(1, 100)] int pageSize = 20,
+        [FromQuery, StringLength(100)] string? search = null,
+        [FromQuery] string view = "identity",
+        [FromQuery] bool hasParentPhone = false,
+        [FromQuery] bool hasAcademicResults = false,
+        [FromQuery] string debtFilter = "all",
+        [FromQuery, StringLength(20)] string? studyStatusId = null,
+        [FromQuery, StringLength(500)] string? yearStudy = null,
+        [FromQuery] string sortBy = "studentCode",
+        [FromHeader(Name = "Authorization")] string? authorization = null,
+        CancellationToken cancellationToken = default)
+    {
+        var expectedToken = _configuration["EXTERNAL_API_TOKEN"];
+        if (string.IsNullOrWhiteSpace(expectedToken))
+        {
+            return Problem(
+                statusCode: StatusCodes.Status503ServiceUnavailable,
+                title: "UIS student directory API key is not configured.");
+        }
+
+        const string bearerPrefix = "Bearer ";
+        var authorizationValue = authorization?.Trim();
+        if (authorizationValue is null
+            || !authorizationValue.StartsWith(
+                bearerPrefix,
+                StringComparison.OrdinalIgnoreCase)
+            || !HasMatchingToken(
+                expectedToken,
+                authorizationValue[bearerPrefix.Length..].Trim()))
+        {
+            Response.Headers["WWW-Authenticate"] = "Bearer";
+            return Unauthorized(new ProblemDetails
+            {
+                Status = StatusCodes.Status401Unauthorized,
+                Title = "A valid UIS API key is required."
+            });
+        }
+
+        debtFilter = debtFilter.Trim().ToLowerInvariant();
+        if (debtFilter is not ("all" or "owing" or "clear"))
+        {
+            return BadRequest(new ProblemDetails
+            {
+                Status = StatusCodes.Status400BadRequest,
+                Title = "debtFilter must be all, owing, or clear."
+            });
+        }
+
+        view = view.Trim().ToLowerInvariant();
+        if (view is not ("identity" or "personal" or "academic"))
+        {
+            return BadRequest(new ProblemDetails
+            {
+                Status = StatusCodes.Status400BadRequest,
+                Title = "view must be identity, personal, or academic."
+            });
+        }
+
+        sortBy = sortBy.Trim();
+        if (sortBy is not ("studentCode" or "debt" or "academic"))
+        {
+            return BadRequest(new ProblemDetails
+            {
+                Status = StatusCodes.Status400BadRequest,
+                Title = "sortBy must be studentCode, debt, or academic."
+            });
+        }
+
+        string[] yearStudies = string.IsNullOrWhiteSpace(yearStudy)
+            ? []
+            : yearStudy.Split(
+                ',',
+                StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+        if (yearStudies.Length > 20 || yearStudies.Any(year => year.Length > 20))
+        {
+            return BadRequest(new ProblemDetails
+            {
+                Status = StatusCodes.Status400BadRequest,
+                Title = "yearStudy supports at most 20 values of up to 20 characters each."
+            });
+        }
+
+        return Ok(await _service.GetDirectoryAsync(
+            search,
+            page,
+            pageSize,
+            view,
+            hasParentPhone,
+            hasAcademicResults,
+            debtFilter,
+            string.IsNullOrWhiteSpace(studyStatusId) ? null : studyStatusId.Trim(),
+            yearStudies,
+            sortBy,
+            cancellationToken));
     }
 
     /// <summary>
@@ -59,5 +173,12 @@ public class StudentsController : ControllerBase
         [FromQuery] string? termId)
     {
         return Ok(await _service.GetAdvisorsAsync(studentCode, yearStudy, termId));
+    }
+
+    private static bool HasMatchingToken(string expected, string provided)
+    {
+        return CryptographicOperations.FixedTimeEquals(
+            Encoding.UTF8.GetBytes(expected),
+            Encoding.UTF8.GetBytes(provided));
     }
 }
