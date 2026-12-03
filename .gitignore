@@ -1,6 +1,7 @@
 # Ignore bin and obj folders
 [Bb]in/
 [Oo]bj/
+/src/Api/publish/
 
 # Ignore appsettings.Production.json
 appsettings.Production.json
